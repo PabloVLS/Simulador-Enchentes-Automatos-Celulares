@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador de Tsunami</title>
+  <link rel="stylesheet" href="/ui/styles.css" />
+</head>
+<body>
+
+  <header>
+    <div>
+      <h1>Simulador de Tsunami</h1>
+      <p>Autômato Celular · TypeScript · Canvas API</p>
+    </div>
+    <div class="header-sep"></div>
+    <!-- Rótulos de zona alinhados horizontalmente com o canvas -->
+    <div class="zonas-header">
+      <span class="zona z-mar">Mar</span>
+      <span class="zona z-praia">Praia</span>
+      <span class="zona z-baixa">Cidade Baixa</span>
+      <span class="zona z-media">Cidade Média</span>
+      <span class="zona z-morro">Morro</span>
+    </div>
+  </header>
+
+  <div class="conteudo">
+
+    <!-- Canvas ocupa o restante da largura -->
+    <div class="canvas-area">
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <!-- Painel lateral compacto -->
+    <aside class="painel">
+
+      <!-- Fase + barra de onda -->
+      <div class="secao">
+        <div class="sec-titulo">Situação</div>
+        <div class="fase-row">
+          <span class="fase-rotulo">Fase atual</span>
+          <span id="fase-badge">Calmaria</span>
+        </div>
+        <div class="onda-prog">
+          <div class="onda-labels">
+            <span>Avanço da onda</span>
+            <span id="pct-onda">0%</span>
+          </div>
+          <div class="trilho"><div id="barra-onda"></div></div>
+        </div>
+      </div>
+
+      <!-- Estatísticas -->
+      <div class="secao">
+        <div class="sec-titulo">Estatísticas</div>
+        <div class="stats-grid">
+          <div class="stat s-ger">
+            <div class="stat-val" id="geracao">0</div>
+            <div class="stat-lbl">Geração</div>
+          </div>
+          <div class="stat s-seg">
+            <div class="stat-val" id="seguras">0</div>
+            <div class="stat-lbl">Seguras</div>
+          </div>
+          <div class="stat s-fug">
+            <div class="stat-val" id="fugindo">0</div>
+            <div class="stat-lbl">Fugindo</div>
+          </div>
+          <div class="stat s-abr">
+            <div class="stat-val" id="abrigadas">0</div>
+            <div class="stat-lbl">Abrigadas</div>
+          </div>
+          <div class="stat s-ilha stat-wide">
+            <div class="stat-val" id="ilhadas">0</div>
+            <div class="stat-lbl">Ilhadas / perdidas</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Configurações -->
+      <div class="secao">
+        <div class="sec-titulo">Configurações</div>
+
+        <div class="ctrl">
+          <div class="ctrl-lbl">Velocidade da água <span id="label-vel-agua">3</span></div>
+          <input type="range" id="vel-agua" min="1" max="10" value="3" />
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-lbl">Velocidade da simulação <span id="label-vel-sim">Médio</span></div>
+          <input type="range" id="vel-sim" min="1" max="3" value="2" />
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-lbl">Densidade de pessoas <span id="label-densidade">20%</span></div>
+          <input type="range" id="densidade" min="0.05" max="1" step="0.05" value="0.2" />
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-lbl">Limite por prédio <span id="label-capacidade">3</span></div>
+          <div class="cap-row">
+            <input type="number" id="capacidade" min="1" max="20" value="3" />
+            <span class="cap-info">pessoas/prédio</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botões -->
+      <div class="secao">
+        <div class="botoes">
+          <button id="btn-iniciar">▶ Iniciar simulação</button>
+          <button id="btn-reiniciar">↺ Reiniciar</button>
+        </div>
+      </div>
+
+      <!-- Legenda -->
+      <div class="secao">
+        <div class="sec-titulo">Legenda</div>
+        <div class="legenda">
+          <div class="leg-item"><div class="leg-box" style="background:#0d4f7c"></div>Oceano</div>
+          <div class="leg-item"><div class="leg-box" style="background:#0a5aaa"></div>Água alagada</div>
+          <div class="leg-item"><div class="leg-box" style="background:#c4905e"></div>Praia / baixo</div>
+          <div class="leg-item"><div class="leg-box" style="background:#6a9e40"></div>Cidade média</div>
+          <div class="leg-item"><div class="leg-box" style="background:#2d5e1a"></div>Morro / alto</div>
+          <div class="leg-item"><div class="leg-box" style="background:#3e3e50"></div>Rua</div>
+          <div class="leg-item"><div class="leg-circ" style="background:#f1c40f"></div>Segura (✦)</div>
+          <div class="leg-item"><div class="leg-circ" style="background:#e74c3c"></div>Fugindo (→)</div>
+          <div class="leg-item"><div class="leg-circ" style="background:#2ecc71"></div>Abrigada (▲)</div>
+          <div class="leg-item"><div class="leg-circ" style="background:#3498db"></div>Ilhada (✕)</div>
+          <div style="margin-top:6px; font-size:0.67rem; color:var(--muted); line-height:1.5;">
+            Borda <span style="color:#2ecc71">verde</span> = prédio com vagas<br>
+            Borda <span style="color:#e74c3c">vermelha</span> = prédio lotado
+          </div>
+        </div>
+      </div>
+
+    </aside>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

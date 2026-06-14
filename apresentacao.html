@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Apresentação — Simulador de Tsunami</title>
+<style>
+  :root {
+    --bg:      #0d1117;
+    --surface: #161b27;
+    --border:  #263045;
+    --accent:  #3b82f6;
+    --text:    #e2e8f0;
+    --muted:   #7a8fa8;
+    --green:   #2ecc71;
+    --red:     #e74c3c;
+    --orange:  #d35400;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    overflow: hidden;
+  }
+
+  /* ── Slides ── */
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding: 44px 56px 56px;
+    opacity: 0; pointer-events: none;
+    transform: translateX(60px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  .slide.ativo  { opacity: 1; pointer-events: all; transform: translateX(0); }
+  .slide.saindo { opacity: 0; transform: translateX(-60px); transition: opacity 0.25s ease, transform 0.25s ease; }
+
+  /* ── Barra inferior ── */
+  .barra {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 44px;
+    background: var(--surface); border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 24px; z-index: 100; font-size: 0.78rem; color: var(--muted);
+  }
+  .barra-titulo { font-weight: 600; color: #a8d4f0; }
+  .barra-nav { display: flex; align-items: center; gap: 16px; }
+  .barra-nav button {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 6px; padding: 4px 14px; cursor: pointer; font-size: 0.78rem;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .barra-nav button:hover { border-color: var(--accent); color: var(--text); }
+  .barra-nav button:disabled { opacity: 0.3; cursor: not-allowed; }
+  #contador { min-width: 60px; text-align: center; }
+
+  /* ── Tipografia ── */
+  .tag {
+    font-size: 0.65rem; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 20px;
+    padding: 3px 12px; margin-bottom: 18px;
+  }
+  h1 { font-size: 2.6rem; font-weight: 800; line-height: 1.15; text-align: center; }
+  h2 { font-size: 1.75rem; font-weight: 700; line-height: 1.2; margin-bottom: 22px; color: #a8d4f0; }
+  .sub { font-size: 1rem; color: var(--muted); text-align: center; margin-top: 12px; max-width: 640px; line-height: 1.6; }
+  .destaque { color: var(--accent); }
+
+  /* ── Cards ── */
+  .cards { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; width: 100%; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 22px; flex: 1; min-width: 190px; max-width: 270px;
+  }
+  .card-icon { font-size: 1.8rem; margin-bottom: 10px; }
+  .card h3 { font-size: 0.92rem; font-weight: 700; margin-bottom: 6px; }
+  .card p  { font-size: 0.8rem; color: var(--muted); line-height: 1.55; }
+
+  /* ── Lista bullets ── */
+  .lista { list-style: none; display: flex; flex-direction: column; gap: 12px; max-width: 680px; width: 100%; }
+  .lista li {
+    display: flex; align-items: flex-start; gap: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 16px; font-size: 0.88rem; line-height: 1.5;
+  }
+  .lista li .icone { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+
+  /* ── Grade AC ── */
+  .grade-wrapper { display: flex; gap: 40px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  .grade { display: grid; gap: 3px; }
+  .cel {
+    width: 32px; height: 32px; border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem; font-weight: 700; color: rgba(255,255,255,0.8);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .cel.oceano  { background: #0d4f7c; }
+  .cel.seco    { background: #a07048; }
+  .cel.alto    { background: #2d5e1a; }
+  .cel.medio   { background: #5a8a30; }
+  .cel.alagado { background: #1565c0; }
+
+  .regras-lista { list-style: none; display: flex; flex-direction: column; gap: 10px; max-width: 380px; }
+  .regra {
+    display: flex; gap: 12px; align-items: flex-start;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; font-size: 0.82rem; line-height: 1.5;
+  }
+  .regra-num {
+    background: var(--accent); color: #fff; border-radius: 50%;
+    width: 22px; height: 22px; display: flex; align-items: center;
+    justify-content: center; font-size: 0.72rem; font-weight: 700; flex-shrink: 0;
+  }
+
+  /* ── Fases ── */
+  .fases { display: flex; width: 100%; max-width: 720px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+  .fase { flex: 1; padding: 16px 12px; text-align: center; }
+  .fase-num  { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .fase-nome { font-size: 0.95rem; font-weight: 700; margin-bottom: 4px; }
+  .fase-desc { font-size: 0.7rem; color: var(--muted); line-height: 1.4; }
+  .f-calmaria { background: #1a2535; }
+  .f-alerta   { background: #2a1a0a; border-left: 3px solid var(--orange); }
+  .f-onda     { background: #0a1a2a; border-left: 3px solid var(--accent); }
+  .f-fim      { background: #161b27; border-left: 3px solid #4a5568; }
+
+  /* ── Código ── */
+  .code-block {
+    background: #0d1117; border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px 20px; width: 100%;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.67rem; line-height: 1.52; overflow-x: auto;
+  }
+  .code-block .arquivo {
+    font-size: 0.63rem; color: var(--muted); margin-bottom: 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .code-block .arquivo span { color: var(--accent); font-weight: 700; }
+  .kw  { color: #c792ea; }
+  .fn  { color: #82aaff; }
+  .cm  { color: #546e7a; font-style: italic; }
+  .str { color: #c3e88d; }
+  .num { color: #f78c6c; }
+  .hi  { background: rgba(59,130,246,0.13); border-left: 3px solid var(--accent); padding-left: 6px; margin-left: -6px; display: block; }
+
+  /* ── Duas colunas ── */
+  .cols { display: flex; gap: 24px; align-items: flex-start; width: 100%; }
+  .col  { flex: 1; min-width: 0; }
+
+  /* ── Legenda numerada ── */
+  .legenda { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .legenda li {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 13px; font-size: 0.78rem; line-height: 1.5;
+  }
+  .leg-num {
+    background: var(--accent); color: #fff; border-radius: 50%;
+    width: 20px; height: 20px; display: flex; align-items: center;
+    justify-content: center; font-size: 0.7rem; font-weight: 800; flex-shrink: 0; margin-top: 1px;
+  }
+  .leg-letra {
+    background: #263045; color: #a8d4f0; border-radius: 4px;
+    width: 20px; height: 20px; display: flex; align-items: center;
+    justify-content: center; font-size: 0.7rem; font-weight: 800; flex-shrink: 0; margin-top: 1px;
+  }
+
+  /* ── Stats / Resultados ── */
+  .stats-row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  .stat-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px 22px; text-align: center; min-width: 120px;
+  }
+  .stat-box .val { font-size: 1.8rem; font-weight: 800; line-height: 1; }
+  .stat-box .lbl { font-size: 0.68rem; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.07em; }
+
+  /* ── Slide título ── */
+  .titulo-grade {
+    display: grid; grid-template-columns: repeat(10, 28px);
+    gap: 3px; opacity: 0.18; position: absolute; right: 80px; top: 50%;
+    transform: translateY(-50%); pointer-events: none;
+  }
+
+  /* ── Conclusão ── */
+  .check-lista { list-style: none; display: flex; flex-direction: column; gap: 9px; max-width: 560px; }
+  .check-lista li { display: flex; gap: 12px; font-size: 0.88rem; line-height: 1.5; align-items: flex-start; }
+  .check-lista .ok { color: var(--green); font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════ SLIDE 1 — TÍTULO -->
+<section class="slide ativo" id="s1">
+  <div class="tag">Trabalho de Conclusão de Disciplina — IAC</div>
+  <h1>Simulador de <span class="destaque">Tsunami</span></h1>
+  <p class="sub">Modelagem de propagação de enchente e evacuação urbana usando <strong style="color:var(--text)">Autômatos Celulares</strong></p>
+  <p style="margin-top:32px; font-size:0.8rem; color:var(--muted);">
+    Inteligência Artificial e Computacional &nbsp;·&nbsp; 6º Período &nbsp;·&nbsp; Prof.ª Dra. Danielli Araújo Lima
+  </p>
+  <div class="titulo-grade" id="grade-deco"></div>
+</section>
+
+<!-- ═══════════════════════════════════ SLIDE 2 — PROBLEMA -->
+<section class="slide" id="s2">
+  <div class="tag">O Problema</div>
+  <h2>Tsunamis: ameaça real, impacto devastador</h2>
+  <div class="cards">
+    <div class="card">
+      <div class="card-icon">🌊</div>
+      <h3>O que é</h3>
+      <p>Onda gigante gerada por terremoto submarino que avança pela costa destruindo tudo em seu caminho.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">🏙️</div>
+      <h3>Impacto</h3>
+      <p>Japão 2011: mais de 15 000 mortes. A maioria das vítimas não sabia para onde fugir ou quanto tempo tinha.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">🎯</div>
+      <h3>Público-alvo</h3>
+      <p>Defesa Civil, planejadores urbanos e a população costeira — qualquer pessoa que precise entender o risco.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">💡</div>
+      <h3>A solução</h3>
+      <p>Simulador visual que mostra como a água avança e como a população deve se comportar em cada fase.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ SLIDE 3 — O QUE É AC -->
+<section class="slide" id="s3">
+  <div class="tag">Técnica IAC — Aula G</div>
+  <h2>O que é um Autômato Celular?</h2>
+  <div class="cols">
+    <div class="col">
+      <ul class="lista" style="gap:12px;">
+        <li><span class="icone">🔲</span><span><strong>Grade de células</strong> — o espaço é dividido em células iguais, cada uma com um estado (ex: seca ou alagada).</span></li>
+        <li><span class="icone">👀</span><span><strong>Regras locais</strong> — o novo estado de cada célula depende apenas dos seus vizinhos imediatos.</span></li>
+        <li><span class="icone">🔁</span><span><strong>Gerações</strong> — todas as células atualizam simultaneamente a cada "tick" do relógio.</span></li>
+        <li><span class="icone">✨</span><span><strong>Emergência</strong> — comportamento global complexo surge de regras simples e locais.</span></li>
+      </ul>
+    </div>
+    <div class="col" style="display:flex; flex-direction:column; align-items:center; gap:12px;">
+      <p style="font-size:0.75rem; color:var(--muted); text-align:center; margin-bottom:4px;">Geração atual → Próxima geração</p>
+      <div style="display:flex; gap:16px; align-items:center;">
+        <div>
+          <p style="font-size:0.65rem; color:var(--muted); text-align:center; margin-bottom:6px;">Antes</p>
+          <div class="grade" style="grid-template-columns: repeat(5, 32px);">
+            <div class="cel oceano"></div><div class="cel oceano"></div><div class="cel seco"></div><div class="cel seco"></div><div class="cel alto"></div>
+            <div class="cel oceano"></div><div class="cel oceano"></div><div class="cel seco"></div><div class="cel seco"></div><div class="cel alto"></div>
+            <div class="cel oceano"></div><div class="cel oceano"></div><div class="cel seco"></div><div class="cel medio"></div><div class="cel alto"></div>
+            <div class="cel oceano"></div><div class="cel oceano"></div><div class="cel seco"></div><div class="cel seco"></div><div class="cel alto"></div>
+            <div class="cel oceano"></div><div class="cel oceano"></div><div class="cel seco"></div><div class="cel seco"></div><div class="cel alto"></div>
+          </div>
+        </div>
+        <div style="font-size:1.4rem; color:var(--accent);">→</div>
+        <div>
+          <p style="font-size:0.65rem; color:var(--muted); text-align:center; margin-bottom:6px;">Depois</p>
+          <div class="grade" style="grid-template-columns: repeat(5, 32px);">
+            <div class="cel oceano"></div><div class="cel oceano"></div><div class="cel alagado"></div><div class="cel seco"></div><div class="cel alto"></div>
+            <div class="cel oceano"></div><div class="cel oceano"></div><div class="cel alagado"></div><div class="cel seco"></div><div class="cel alto"></div>
+            <div class="cel oceano"></div><div class="cel oceano"></div><div class="cel alagado"></div><div class="cel medio"></div><div class="cel alto"></div>
+            <div class="cel oceano"></div><div class="cel oceano"></div><div class="cel alagado"></div><div class="cel seco"></div><div class="cel alto"></div>
+            <div class="cel oceano"></div><div class="cel oceano"></div><div class="cel alagado"></div><div class="cel seco"></div><div class="cel alto"></div>
+          </div>
+        </div>
+      </div>
+      <p style="font-size:0.72rem; color:var(--muted); text-align:center; margin-top:4px;">A coluna alagou porque o vizinho da esquerda estava cheio de água.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ SLIDE 4 — REGRAS -->
+<section class="slide" id="s4">
+  <div class="tag">Implementação</div>
+  <h2>As 4 regras do autômato</h2>
+  <div class="grade-wrapper">
+    <ul class="regras-lista">
+      <li class="regra"><span class="regra-num">1</span><span><strong>Oceano</strong> — sempre alagado, nunca muda. É a fonte permanente da onda.</span></li>
+      <li class="regra"><span class="regra-num">2</span><span><strong>Montanha (elev. 3)</strong> — nunca alaga. É o refúgio final das pessoas.</span></li>
+      <li class="regra"><span class="regra-num">3</span><span><strong>Terreno baixo / rua</strong> — alaga se o <em>vizinho da esquerda</em> estiver alagado. Efeito dominó.</span></li>
+      <li class="regra"><span class="regra-num">4</span><span><strong>Cidade média</strong> — só alaga com <em>2 ou mais vizinhos</em> alagados. Mais resistente.</span></li>
+    </ul>
+    <div style="display:flex; flex-direction:column; gap:14px; align-items:center;">
+      <p style="font-size:0.72rem; color:var(--muted);">Mapa de elevações</p>
+      <div class="grade" style="grid-template-columns: repeat(7, 32px);">
+        <div class="cel oceano">0</div><div class="cel oceano">0</div><div class="cel alagado" style="font-size:0.55rem;">onda</div><div class="cel seco">1</div><div class="cel medio">2</div><div class="cel medio">2</div><div class="cel alto">3</div>
+        <div class="cel oceano">0</div><div class="cel oceano">0</div><div class="cel alagado" style="font-size:0.55rem;">onda</div><div class="cel seco">1</div><div class="cel seco">1</div><div class="cel medio">2</div><div class="cel alto">3</div>
+        <div class="cel oceano">0</div><div class="cel oceano">0</div><div class="cel alagado" style="font-size:0.55rem;">onda</div><div class="cel seco">1</div><div class="cel medio">2</div><div class="cel medio">2</div><div class="cel alto">3</div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+        <span style="font-size:0.68rem; color:var(--muted);"><span style="display:inline-block;width:10px;height:10px;background:#0d4f7c;border-radius:2px;vertical-align:middle;margin-right:4px;"></span>Oceano</span>
+        <span style="font-size:0.68rem; color:var(--muted);"><span style="display:inline-block;width:10px;height:10px;background:#1565c0;border-radius:2px;vertical-align:middle;margin-right:4px;"></span>Alagado</span>
+        <span style="font-size:0.68rem; color:var(--muted);"><span style="display:inline-block;width:10px;height:10px;background:#a07048;border-radius:2px;vertical-align:middle;margin-right:4px;"></span>Baixo</span>
+        <span style="font-size:0.68rem; color:var(--muted);"><span style="display:inline-block;width:10px;height:10px;background:#5a8a30;border-radius:2px;vertical-align:middle;margin-right:4px;"></span>Médio</span>
+        <span style="font-size:0.68rem; color:var(--muted);"><span style="display:inline-block;width:10px;height:10px;background:#2d5e1a;border-radius:2px;vertical-align:middle;margin-right:4px;"></span>Alto</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ SLIDE 5 — AUTOMATO.TS COMPLETO -->
+<section class="slide" id="s5" style="padding: 32px 48px 52px; justify-content: flex-start; padding-top: 32px;">
+  <div class="tag" style="margin-bottom:12px;">No código — automato.ts</div>
+  <h2 style="margin-bottom:14px;">proximaGeracao() — o coração do autômato</h2>
+  <div class="cols" style="align-items: flex-start; gap: 20px;">
+    <!-- CÓDIGO COMPLETO -->
+    <div class="col" style="flex: 0 0 56%;">
+      <div class="code-block" style="max-height: calc(100vh - 240px); overflow-y: auto;">
+        <div class="arquivo">📄 <span>src/automato.ts</span> &nbsp;·&nbsp; função principal</div>
+<pre><span class="kw">export function</span> <span class="fn">proximaGeracao</span>(estado, config) {
+  <span class="kw">const</span> { geracao, fase, frenteOnda, grid, pessoas, predios } = estado
+
+  <span class="hi"><span class="kw">const</span> novoGrid = grid.<span class="fn">map</span>(l =&gt; l.<span class="fn">map</span>(c =&gt; ({ ...c })))    <span class="cm">// ①</span></span>
+
+  <span class="kw">let</span> novaFase = fase
+  <span class="kw">if</span> (geracao &gt;= <span class="num">30</span> &amp;&amp; fase === <span class="str">'calmaria'</span>) {
+    novaFase = <span class="str">'alerta'</span>
+  }
+  <span class="kw">if</span> (geracao &gt;= <span class="num">40</span> &amp;&amp; fase === <span class="str">'alerta'</span>) {
+    novaFase = <span class="str">'onda'</span>    <span class="cm">// ②</span>
+  }
+
+  <span class="cm">// ③ Começa assumindo que a frente não avança (copia o valor atual).</span>
+  <span class="cm">//    Só avança quando a fase for 'onda' — nas outras fases a régua fica parada.</span>
+  <span class="kw">let</span> novaFrenteOnda = frenteOnda
+  <span class="kw">if</span> (novaFase === <span class="str">'onda'</span>) {
+    novaFrenteOnda = Math.<span class="fn">min</span>(frenteOnda + config.velocidadeAgua / <span class="num">5</span>, COLUNAS - <span class="num">1</span>)
+  }
+
+  <span class="kw">for</span> (<span class="kw">let</span> linha = <span class="num">0</span>; linha &lt; LINHAS; linha++) {
+    <span class="kw">for</span> (<span class="kw">let</span> coluna = <span class="num">0</span>; coluna &lt; COLUNAS; coluna++) {
+      <span class="kw">const</span> celula = novoGrid[linha][coluna]
+
+      <span class="cm">// Regra ④a — Oceano: sempre alagado</span>
+      <span class="kw">if</span> (celula.terreno === <span class="str">'oceano'</span>) {
+        celula.nivelAgua = <span class="num">1</span>
+        <span class="kw">continue</span>
+      }
+
+      <span class="cm">// Regra ④b — Montanha: nunca alaga</span>
+      <span class="kw">if</span> (celula.terreno === <span class="str">'alto'</span> &amp;&amp; celula.elevacao &gt;= <span class="num">3</span>) {
+        celula.nivelAgua = <span class="num">0</span>
+        <span class="kw">continue</span>
+      }
+
+      <span class="cm">// Guarda: regras abaixo só valem na fase 'onda'</span>
+      <span class="kw">if</span> (novaFase !== <span class="str">'onda'</span>) <span class="kw">continue</span>
+
+      <span class="cm">// Regra ④c — Frente da onda: colunas além dela ainda não foram atingidas</span>
+      <span class="kw">if</span> (coluna &gt; Math.<span class="fn">floor</span>(novaFrenteOnda)) <span class="kw">continue</span>
+
+      <span class="cm">// Regra ④d — Baixo / rua: alaga se vizinho da ESQUERDA estiver alagado</span>
+      <span class="hi">      <span class="kw">if</span> (celula.terreno !== <span class="str">'medio'</span>) {
+        <span class="kw">const</span> viz = novoGrid[linha][coluna - <span class="num">1</span>]
+        <span class="kw">if</span> (viz &amp;&amp; viz.nivelAgua === <span class="num">1</span>) {
+          celula.nivelAgua = <span class="num">1</span>
+        }
+      }</span>
+
+      <span class="cm">// Regra ④e — Médio (cidade): precisa de 2+ vizinhos alagados</span>
+      <span class="hi">      <span class="kw">if</span> (celula.terreno === <span class="str">'medio'</span>) {
+        <span class="kw">const</span> qtdVizinhos = <span class="fn">contarVizinhosAlagados</span>(novoGrid, linha, coluna)
+        <span class="kw">if</span> (qtdVizinhos &gt;= <span class="num">2</span>) {
+          celula.nivelAgua = <span class="num">1</span>
+        }
+      }</span>
+    }
+  }
+
+  <span class="cm">// ⑤ — Ativa fuga de todos os agentes quando o alerta dispara</span>
+  <span class="kw">let</span> novasPessoas = pessoas
+  <span class="kw">if</span> (novaFase === <span class="str">'alerta'</span> &amp;&amp; fase === <span class="str">'calmaria'</span>) {
+    novasPessoas = pessoas.<span class="fn">map</span>(p =&gt; ({ ...p, estado: <span class="str">'fugindo'</span> }))
+  }
+  <span class="kw">if</span> (novaFase === <span class="str">'alerta'</span> || novaFase === <span class="str">'onda'</span>) {
+    novasPessoas = <span class="fn">moverPessoas</span>(novasPessoas, novoGrid, predios, config.capacidadePredio)
+  }
+
+  <span class="cm">// ⑥ — Frente chegou ao fim: encerra a simulação</span>
+  <span class="kw">if</span> (novaFase === <span class="str">'onda'</span> &amp;&amp; novaFrenteOnda &gt;= COLUNAS - <span class="num">1</span>) {
+    novaFase = <span class="str">'encerrado'</span>
+  }
+
+  <span class="kw">return</span> {
+    geracao:    geracao + <span class="num">1</span>,
+    fase:       novaFase,
+    frenteOnda: novaFrenteOnda,
+    grid:       novoGrid,
+    pessoas:    novasPessoas,
+    predios,
+  }
+}</pre>
+      </div>
+    </div>
+
+    <!-- LEGENDAS -->
+    <div class="col" style="flex: 1;">
+      <p style="font-size:0.7rem; color:var(--muted); margin-bottom:10px; text-transform:uppercase; letter-spacing:0.08em; font-weight:700;">Legenda</p>
+      <ul class="legenda">
+        <li>
+          <span class="leg-num">①</span>
+          <div><strong>Cópia do grid</strong> — as regras calculam o estado novo sem modificar o atual. Princípio fundamental dos ACs: todos os vizinhos usados são do estado <em>anterior</em>.</div>
+        </li>
+        <li>
+          <span class="leg-num">②</span>
+          <div><strong>Mudança de fase</strong> — calmaria (ger. 0–29) → alerta (30–39) → onda (40+). O <code style="color:var(--accent)">&amp;&amp;</code> garante que cada transição só acontece uma vez.</div>
+        </li>
+        <li>
+          <span class="leg-num">③</span>
+          <div><strong>Velocidade da onda</strong> — a frente avança <code style="color:var(--accent)">velocidadeAgua / 5</code> colunas por geração. O slider do painel muda esse valor em tempo real.</div>
+        </li>
+        <li>
+          <span class="leg-num">④</span>
+          <div><strong>Loop das 4 regras</strong> — percorre todas as células do mapa aplicando, em ordem:
+            <br><span style="color:#a8d4f0;">a</span> oceano → sempre 1
+            <br><span style="color:#a8d4f0;">b</span> montanha → sempre 0
+            <br><span style="color:#a8d4f0;">c</span> coluna além da frente → ainda aguarda
+            <br><span style="color:#a8d4f0;">d</span> baixo/rua → vizinho esquerdo alagado
+            <br><span style="color:#a8d4f0;">e</span> médio → 2+ vizinhos alagados
+          </div>
+        </li>
+        <li>
+          <span class="leg-num">⑤</span>
+          <div><strong>Ativa os agentes</strong> — na transição calmaria→alerta, <em>todos</em> os agentes passam para <code style="color:var(--accent)">'fugindo'</code> de uma só vez com <code style="color:var(--accent)">.map()</code>.</div>
+        </li>
+        <li>
+          <span class="leg-num">⑥</span>
+          <div><strong>Fim da simulação</strong> — quando a frente passa da última coluna, a fase vira <code style="color:var(--accent)">'encerrado'</code> e o loop para.</div>
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ SLIDE 6 — PESSOAS.TS: escolherAlvo() -->
+<section class="slide" id="s6" style="padding: 32px 48px 52px; justify-content: flex-start; padding-top: 32px;">
+  <div class="tag" style="margin-bottom:12px;">No código — pessoas.ts</div>
+  <h2 style="margin-bottom:14px;">escolherAlvo() — como o agente decide para onde fugir</h2>
+  <div class="cols" style="gap: 20px;">
+    <!-- CÓDIGO -->
+    <div class="col" style="flex: 0 0 54%;">
+      <div class="code-block" style="max-height: calc(100vh - 240px); overflow-y: auto;">
+        <div class="arquivo">📄 <span>src/pessoas.ts</span> &nbsp;·&nbsp; função <span>escolherAlvo()</span></div>
+<pre><span class="kw">function</span> <span class="fn">escolherAlvo</span>(pessoa, grid, predios, ocupacaoPredios, capacidade) {
+
+  <span class="cm">// ① Reutiliza o destino atual se ele ainda for válido</span>
+  <span class="kw">if</span> (pessoa.alvoLinha !== <span class="num">null</span>) {
+    <span class="kw">const</span> celulaAlvo = grid[pessoa.alvoLinha][pessoa.alvoColuna]
+    <span class="kw">const</span> chave      = <span class="str">`${pessoa.alvoLinha},${pessoa.alvoColuna}`</span>
+    <span class="kw">const</span> ocupantes  = ocupacaoPredios[chave] ?? <span class="num">0</span>
+
+    <span class="kw">if</span> (celulaAlvo &amp;&amp; celulaAlvo.nivelAgua === <span class="num">0</span>) {
+      <span class="kw">const</span> ehMontanha = celulaAlvo.terreno === <span class="str">'alto'</span>
+      <span class="kw">const</span> temVaga    = ocupantes &lt; capacidade
+
+      <span class="kw">if</span> (ehMontanha || temVaga) {
+        <span class="kw">return</span> { linha: pessoa.alvoLinha, coluna: pessoa.alvoColuna }
+      }
+    }
+  }
+
+  <span class="cm">// ② Varre todos os prédios em busca do mais próximo com vaga</span>
+  <span class="kw">let</span> melhorPredio  = <span class="num">null</span>
+  <span class="kw">let</span> menorDistancia = Infinity
+
+  <span class="kw">for</span> (<span class="kw">const</span> predio <span class="kw">of</span> predios) {
+    <span class="kw">const</span> celula    = grid[predio.linha][predio.coluna]
+    <span class="kw">const</span> ocupantes = ocupacaoPredios[<span class="str">`${predio.linha},${predio.coluna}`</span>] ?? <span class="num">0</span>
+
+    <span class="kw">if</span> (!celula || celula.nivelAgua === <span class="num">1</span>) <span class="kw">continue</span>  <span class="cm">// alagado: pula</span>
+    <span class="kw">if</span> (ocupantes &gt;= capacidade)              <span class="kw">continue</span>  <span class="cm">// lotado: pula</span>
+
+    <span class="cm">// ③ Distância de Manhattan: |Δlinha| + |Δcoluna|</span>
+    <span class="hi">    <span class="kw">const</span> distancia = Math.<span class="fn">abs</span>(predio.linha  - pessoa.linha)
+                    + Math.<span class="fn">abs</span>(predio.coluna - pessoa.coluna)</span>
+
+    <span class="kw">if</span> (distancia &lt; menorDistancia) {
+      menorDistancia = distancia
+      melhorPredio   = predio
+    }
+  }
+
+  <span class="kw">if</span> (melhorPredio !== <span class="num">null</span>) {
+    <span class="kw">return</span> melhorPredio
+  }
+
+  <span class="cm">// ④ Fallback: não há prédio acessível → corre para a montanha</span>
+  <span class="kw">return</span> <span class="fn">montanhaMaisProxima</span>(pessoa, grid)
+}</pre>
+      </div>
+    </div>
+
+    <!-- LEGENDAS -->
+    <div class="col">
+      <p style="font-size:0.7rem; color:var(--muted); margin-bottom:10px; text-transform:uppercase; letter-spacing:0.08em; font-weight:700;">Legenda</p>
+      <ul class="legenda">
+        <li>
+          <span class="leg-num">①</span>
+          <div><strong>Reutiliza o destino</strong> — se a pessoa já tem um alvo válido (não alagou e ainda tem vaga), mantém ele. Evita recalcular a cada geração e dá fluidez ao movimento.</div>
+        </li>
+        <li>
+          <span class="leg-num">②</span>
+          <div><strong>Varre os prédios</strong> — percorre a lista de abrigos e filtra os que estão alagados ou com todas as vagas preenchidas. Dos restantes, escolhe o mais próximo.</div>
+        </li>
+        <li>
+          <span class="leg-num">③</span>
+          <div><strong>Distância de Manhattan</strong> — soma dos passos horizontais e verticais: <code style="color:var(--accent)">|Δlinha| + |Δcoluna|</code>. Não usa diagonal, o que é ideal para uma grade de ruas. Sem raiz quadrada → mais eficiente que distância euclidiana.</div>
+        </li>
+        <li>
+          <span class="leg-num">④</span>
+          <div><strong>Fallback: montanha</strong> — se todos os prédios estiverem inacessíveis (alagados ou lotados), a pessoa ignora os abrigos e mira no refúgio da montanha, que nunca alaga.</div>
+        </li>
+      </ul>
+      <div style="margin-top:14px; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:0.76rem; line-height:1.55; color:var(--muted);">
+        <strong style="color:var(--text);">Cada agente é independente</strong> — não há coordenação central. O comportamento coletivo de evacuação emerge da soma de decisões individuais simples.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ SLIDE 7 — FASES -->
+<section class="slide" id="s7">
+  <div class="tag">Simulação</div>
+  <h2>Fases da simulação</h2>
+  <div class="fases">
+    <div class="fase f-calmaria">
+      <div class="fase-num">Ger. 0–29</div>
+      <div class="fase-nome" style="color:#a8d4f0;">Calmaria</div>
+      <div class="fase-desc">Pessoas distribuídas pelo mapa. Sem ameaça visível.</div>
+    </div>
+    <div class="fase f-alerta">
+      <div class="fase-num">Ger. 30</div>
+      <div class="fase-nome" style="color:var(--orange);">⚠ Alerta</div>
+      <div class="fase-desc">Sirene dispara. Todos os agentes entram em fuga imediatamente.</div>
+    </div>
+    <div class="fase f-onda">
+      <div class="fase-num">Ger. 40+</div>
+      <div class="fase-nome" style="color:var(--accent);">🌊 Onda</div>
+      <div class="fase-desc">Frente de água avança coluna a coluna segundo as 4 regras do AC.</div>
+    </div>
+    <div class="fase f-fim">
+      <div class="fase-num">Final</div>
+      <div class="fase-nome" style="color:#a0aec0;">✓ Encerrado</div>
+      <div class="fase-desc">Onda atravessou o mapa. Contagem final dos sobreviventes.</div>
+    </div>
+  </div>
+  <div class="stats-row" style="margin-top:26px;">
+    <div class="stat-box"><div class="val" style="color:#f1c40f;">⬤</div><div class="lbl">Seguras</div></div>
+    <div class="stat-box"><div class="val" style="color:#e74c3c;">⬤</div><div class="lbl">Fugindo</div></div>
+    <div class="stat-box"><div class="val" style="color:#2ecc71;">⬤</div><div class="lbl">Abrigadas</div></div>
+    <div class="stat-box"><div class="val" style="color:#3498db;">⬤</div><div class="lbl">Ilhadas</div></div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ SLIDE 8 — DEMO -->
+<section class="slide" id="s8">
+  <div class="tag">Demonstração</div>
+  <h2>Aplicação em funcionamento</h2>
+  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:34px 46px; text-align:center; max-width:540px;">
+    <div style="font-size:3rem; margin-bottom:16px;">🖥️</div>
+    <p style="font-size:1rem; line-height:1.6; color:var(--muted);">Abrir o simulador no navegador e demonstrar ao vivo:</p>
+    <ul style="list-style:none; margin-top:16px; display:flex; flex-direction:column; gap:8px; text-align:left;">
+      <li style="font-size:0.85rem; display:flex; gap:10px; align-items:center;"><span style="color:var(--green);">1.</span> Ajustar velocidade da água e densidade de pessoas</li>
+      <li style="font-size:0.85rem; display:flex; gap:10px; align-items:center;"><span style="color:var(--green);">2.</span> Clicar em <strong>▶ Iniciar simulação</strong></li>
+      <li style="font-size:0.85rem; display:flex; gap:10px; align-items:center;"><span style="color:var(--green);">3.</span> Observar a fase de Alerta (sirene + fuga simultânea)</li>
+      <li style="font-size:0.85rem; display:flex; gap:10px; align-items:center;"><span style="color:var(--green);">4.</span> Observar a onda avançando e o contador de ilhados</li>
+      <li style="font-size:0.85rem; display:flex; gap:10px; align-items:center;"><span style="color:var(--green);">5.</span> Reiniciar com velocidade diferente e comparar resultados</li>
+    </ul>
+    <p style="margin-top:20px; font-size:0.75rem; color:var(--muted);">
+      <code style="color:var(--accent);">npm run dev</code> &nbsp;→&nbsp; abrir <code style="color:var(--accent);">localhost:5173</code>
+    </p>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════ BARRA -->
+<div class="barra">
+  <span class="barra-titulo">Simulador de Tsunami — Autômato Celular</span>
+  <div class="barra-nav">
+    <button id="btn-ant" onclick="navegar(-1)" disabled>← Anterior</button>
+    <span id="contador">1 / 9</span>
+    <button id="btn-prox" onclick="navegar(1)">Próximo →</button>
+  </div>
+</div>
+
+<script>
+  const TOTAL = 8
+  let atual = 1
+
+  const gradeDeco = document.getElementById('grade-deco')
+  const cores = ['#0d4f7c','#0d4f7c','#c4905e','#a07048','#5a8a30','#2d5e1a','#1565c0']
+  for (let i = 0; i < 80; i++) {
+    const d = document.createElement('div')
+    d.style.cssText = `width:28px;height:28px;border-radius:4px;background:${cores[Math.floor(Math.random()*cores.length)]};opacity:${(Math.random()*0.5+0.3).toFixed(2)};`
+    gradeDeco.appendChild(d)
+  }
+
+  function navegar(delta) {
+    const anterior = document.getElementById('s' + atual)
+    anterior.classList.remove('ativo')
+    anterior.classList.add('saindo')
+    setTimeout(() => anterior.classList.remove('saindo'), 300)
+
+    atual = Math.max(1, Math.min(TOTAL, atual + delta))
+
+    const proximo = document.getElementById('s' + atual)
+    proximo.classList.add('ativo')
+
+    document.getElementById('contador').textContent = atual + ' / ' + TOTAL
+    document.getElementById('btn-ant').disabled  = atual === 1
+    document.getElementById('btn-prox').disabled = atual === TOTAL
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ')  { e.preventDefault(); if (atual < TOTAL) navegar(1) }
+    if (e.key === 'ArrowLeft')                     { e.preventDefault(); if (atual > 1)     navegar(-1) }
+  })
+</script>
+</body>
+</html>

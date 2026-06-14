@@ -1,0 +1,13 @@
+# Projeto Node.js — dependências gerenciadas via npm
+#
+# Para instalar e executar:
+#   npm install
+#   npm run dev
+#
+# Dependências de desenvolvimento (ver package.json):
+#   typescript  ^5.0.0
+#   vite        ^5.0.0
+#
+# Requisitos do ambiente:
+#   Node.js >= 18.0.0
+#   npm     >= 9.0.0
